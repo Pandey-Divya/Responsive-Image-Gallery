@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Responsive Image Gallery</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --card: #12161b;
+      --muted: #9aa4b2;
+      --text: #e6edf3;
+      --accent: #7c9cff;
+    }
+
+    [data-theme="light"] {
+      --bg: #f9f9fb;
+      --card: #ffffff;
+      --muted: #444;
+      --text: #111;
+      --accent: #4f6cff;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    h1 { font-size: clamp(1.25rem, 2vw + 1rem, 2rem); margin: 0; }
+    .sub { color: var(--muted); font-size: 0.95rem; }
+
+    /* Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      border: 1px solid #232a34;
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.active { border-color: var(--accent); }
+
+    .search {
+      min-width: 220px;
+      flex: 1 1 240px;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--card); border: 1px solid #232a34; border-radius: 12px; padding: 8px 12px;
+    }
+    .search input {
+      width: 100%; background: transparent; border: 0; outline: 0; color: var(--text);
+    }
+
+    /* Gallery Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .masonry {
+      column-count: 3;
+      column-gap: 12px;
+    }
+    .masonry .card { break-inside: avoid; margin-bottom: 12px; }
+
+    .card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid #1c2128;
+      aspect-ratio: 4/3;
+      cursor: zoom-in;
+    }
+    .card img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
+    .card:hover img { transform: scale(1.07); }
+
+    .caption {
+      position: absolute; inset: auto 0 0 0; padding: 10px;
+      background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+      color: #fff; font-size: 0.9rem;
+      opacity: 0; transform: translateY(20%);
+      transition: all 0.3s ease;
+    }
+    .card:hover .caption { opacity: 1; transform: translateY(0); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; align-items: center; justify-content: center; z-index: 1000;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox__inner { width: min(92vw, 1100px); height: min(86vh, 760px); display: grid; grid-template-rows: auto 1fr auto; gap: 10px; }
+    .lightbox__stage { display: grid; place-items: center; position: relative; overflow: hidden; }
+    .lightbox__stage img { max-width: 100%; max-height: 100%; transition: transform 0.3s ease; cursor: zoom-in; }
+
+    /* Like Button */
+    .like-btn {
+      position: absolute; top: 12px; right: 12px;
+      background: rgba(0,0,0,0.6); border-radius: 50%; padding: 8px; cursor: pointer;
+      color: white; font-size: 18px;
+    }
+    .like-btn.liked { color: red; }
+
+    /* Dark mode toggle */
+    .toggle-theme { margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Image Gallery</h1>
+        <div class="sub">Hover to preview, click to open lightbox. 🌗 Toggle theme, ❤️ like photos.</div>
+      </div>
+      <div class="controls">
+        <button class="btn active" data-filter="all">All</button>
+        <button class="btn" data-filter="nature">Nature</button>
+        <button class="btn" data-filter="city">City</button>
+        <button class="btn" data-filter="people">People</button>
+        <button class="btn" data-filter="animals">Animals</button>
+        <button class="btn" data-filter="abstract">Abstract</button>
+        <button class="btn toggle-theme">🌗</button>
+        <button class="btn" id="layoutBtn">🪟 Layout</button>
+        <div class="search"><input id="searchInput" type="search" placeholder="Search captions..." /></div>
+      </div>
+    </header>
+
+    <main class="grid" id="gallery"></main>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox">
+    <div class="lightbox__inner">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div id="lbTitle">&nbsp;</div>
+        <div><button class="btn" id="closeBtn">Close ✖</button></div>
+      </div>
+      <div class="lightbox__stage">
+        <span class="like-btn" id="likeBtn">♡</span>
+        <img id="stageImg" alt="" />
+      </div>
+      <div style="text-align:center;" id="lbCaption"></div>
+    </div>
+  </div>
+
+  <script>
+    const IMAGES = [
+      { id: 1, src: "https://picsum.photos/id/1018/800/600", caption: "Misty ridge at dawn", category: "nature" },
+      { id: 2, src: "https://picsum.photos/id/1035/800/600", caption: "Sunlit forest stream", category: "nature" },
+      { id: 3, src: "https://picsum.photos/id/1011/800/600", caption: "City skyline at golden hour", category: "city" },
+      { id: 4, src: "https://picsum.photos/id/1025/800/600", caption: "Curious puppy portrait", category: "animals" },
+      { id: 5, src: "https://picsum.photos/id/1005/800/600", caption: "Architectural rhythms", category: "city" },
+      { id: 6, src: "https://picsum.photos/id/1000/800/600", caption: "Quiet desert road", category: "nature" }
+    ];
+
+    const gallery = document.getElementById('gallery');
+    const searchInput = document.getElementById('searchInput');
+    const layoutBtn = document.getElementById('layoutBtn');
+    const lightbox = document.getElementById('lightbox');
+    const stageImg = document.getElementById('stageImg');
+    const lbTitle = document.getElementById('lbTitle');
+    const lbCaption = document.getElementById('lbCaption');
+    const closeBtn = document.getElementById('closeBtn');
+    const likeBtn = document.getElementById('likeBtn');
+    const themeToggle = document.querySelector('.toggle-theme');
+
+    let activeFilter = 'all', query = '', liked = new Set(), isMasonry = false;
+
+    function renderGallery() {
+      gallery.innerHTML = IMAGES.filter(i =>
+        (activeFilter === 'all' || i.category === activeFilter) &&
+        i.caption.toLowerCase().includes(query.toLowerCase())
+      ).map((i, idx) => `
+        <figure class="card" data-idx="${idx}">
+          <img src="${i.src}" alt="${i.caption}">
+          <figcaption class="caption">${i.caption}</figcaption>
+        </figure>`).join('');
+
+      gallery.querySelectorAll('.card').forEach(el => {
+        el.addEventListener('click', () => openLightbox(el.dataset.idx));
+      });
+    }
+
+    function openLightbox(idx) {
+      const item = IMAGES[idx];
+      stageImg.src = item.src;
+      lbTitle.textContent = item.caption;
+      lbCaption.textContent = item.caption;
+      likeBtn.classList.toggle('liked', liked.has(item.id));
+      lightbox.classList.add('open');
+    }
+
+    closeBtn.onclick = () => lightbox.classList.remove('open');
+    likeBtn.onclick = () => {
+      const item = IMAGES.find(i => i.src === stageImg.src);
+      if (!item) return;
+      liked.has(item.id) ? liked.delete(item.id) : liked.add(item.id);
+      likeBtn.classList.toggle('liked');
+    };
+
+    searchInput.oninput = e => { query = e.target.value; renderGallery(); };
+    document.querySelectorAll('.btn[data-filter]').forEach(b => b.onclick = () => { activeFilter = b.dataset.filter; renderGallery(); });
+    layoutBtn.onclick = () => { gallery.classList.toggle('masonry'); };
+    themeToggle.onclick = () => { document.body.dataset.theme = document.body.dataset.theme === 'light' ? '' : 'light'; };
+
+    // Double click zoom
+    let zoomed = false;
+    stageImg.ondblclick = () => {
+      zoomed = !zoomed;
+      stageImg.style.transform = zoomed ? "scale(1.5)" : "scale(1)";
+      stageImg.style.cursor = zoomed ? "zoom-out" : "zoom-in";
+    };
+
+    renderGallery();
+  </script>
+</body>
+</html>
